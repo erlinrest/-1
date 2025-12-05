@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>中国美食 - 汉字大分类（最终版）</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", "楷体", sans-serif;
+            background-color: #FFF3E0; /* 暖暖的厨房色调 */
+            margin: 0;
+            padding: 10px;
+            height: 100vh;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 顶部标题栏 */
+        header {
+            text-align: center;
+            height: 40px;
+            margin-bottom: 10px;
+        }
+        h1 { margin: 0; color: #E64A19; font-size: 26px; }
+
+        /* 待选字区域 */
+        #word-container {
+            flex: 1; /* 占据剩余空间 */
+            border: 3px dashed #FFB74D;
+            background: rgba(255,255,255,0.8);
+            border-radius: 15px;
+            padding: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: flex-start;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        /* 字卡设计 */
+        .card {
+            width: 65px;
+            height: 85px;
+            background-color: #fff;
+            border: 2px solid #FF9800;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: grab;
+            box-shadow: 0 4px 0 #F57C00;
+            transition: transform 0.2s;
+            position: relative;
+            z-index: 100;
+        }
+        
+        .card:active { cursor: grabbing; transform: scale(0.95); box-shadow: 0 2px 0 #F57C00; }
+        .card:hover { transform: translateY(-3px); z-index: 200; border-color: #E65100; }
+        
+        /* 拼音和汉字 */
+        .card .pinyin { font-size: 14px; color: #666; font-family: Arial; margin-bottom: 2px; }
+        .card .hanzi { font-size: 32px; font-weight: bold; color: #333; font-family: "KaiTi"; line-height: 1;}
+
+        /* --- 游戏放置区 --- */
+        #game-area {
+            height: 280px;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px 20px 30px;
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .pot-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        /* 放在锅上面的大徽章（分类标志） */
+        .radical-badge {
+            width: 70px;
+            height: 70px;
+            background: #fff;
+            border-radius: 50%;
+            border: 5px solid;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: "KaiTi";
+            font-size: 34px;
+            font-weight: bold;
+            position: absolute;
+            top: -35px; /* 一半悬空 */
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .category-name {
+            font-size: 14px;
+            position: absolute;
+            top: 75px; /* 文字放在徽章下面 */
+            background: rgba(255,255,255,0.9);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: bold;
+            color: #444;
+            pointer-events: none;
+        }
+
+        /* 容器通用样式 */
+        .pot {
+            width: 100%;
+            height: 100%;
+            border-radius: 15px 15px 40px 40px;
+            border: 4px solid rgba(0,0,0,0.05);
+            padding-top: 45px; /* 避开徽章 */
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: flex-start;
+            transition: all 0.3s;
+        }
+        
+        /* 1. 火字旁 (红色) */
+        #pot-fire .radical-badge { color: #D50000; border-color: #D50000; }
+        #pot-fire .pot { background: linear-gradient(180deg, #FFEBEE 0%, #EF9A9A 100%); box-shadow: 0 8px 0 #D32F2F; }
+        
+        /* 2. 四点底 (蓝色) - 专门给蒸、煮、煎 */
+        #pot-four .radical-badge { color: #2962FF; border-color: #2962FF; }
+        #pot-four .pot { background: linear-gradient(180deg, #E3F2FD 0%, #90CAF9 100%); box-shadow: 0 8px 0 #1976D2; }
+
+        /* 3. 草字头 (绿色) - 给蔬菜 */
+        #pot-grass .radical-badge { color: #2E7D32; border-color: #2E7D32; }
+        #pot-grass .pot { background: linear-gradient(180deg, #E8F5E9 0%, #A5D6A7 100%); box-shadow: 0 8px 0 #388E3C; }
+
+        /* 交互反馈 */
+        .pot.drag-over { transform: scale(1.05); filter: brightness(1.05); }
+
+        /* 成功放入后的微缩卡片 */
+        .pot .card {
+            width: 40px; height: 50px;
+            margin: 4px; box-shadow: none; border-width: 1px;
+            background: rgba(255,255,255,0.7);
+        }
+        .pot .card .pinyin { display: none; } /* 进锅后隐藏拼音 */
+        .pot .card .hanzi { font-size: 24px; line-height: 50px;}
+
+        /* 错误摇晃动画 */
+        .shake-anim { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-8px, 0, 0); } 40%, 60% { transform: translate3d(8px, 0, 0); } }
+
+        /* 胜利全屏 */
+        #win-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 999;
+            flex-direction: column; justify-content: center; align-items: center; color: white;
+        }
+        #replay-btn {
+            margin-top: 20px; padding: 12px 30px; font-size: 24px; border-radius: 50px;
+            border: none; background: #43A047; color: white; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <header><h1>帮生字宝宝找朋友（分类互动）</h1></header>
+
+    <div id="word-container">
+        <!-- JS生成卡片 -->
+    </div>
+
+    <div id="game-area">
+        
+        <!-- 左：火字旁 -->
+        <div class="pot-wrapper" id="pot-fire">
+            <div class="radical-badge">火</div>
+            <div class="category-name">火字旁 (做菜)</div>
+            <div class="pot" data-target="fire"></div>
+        </div>
+
+        <!-- 中：四点底 -->
+        <div class="pot-wrapper" id="pot-four">
+            <div class="radical-badge">灬</div>
+            <div class="category-name">四点底 (做菜)</div>
+            <!-- 注意：这里会接纳 煎、煮、蒸 -->
+            <div class="pot" data-target="four"></div>
+        </div>
+
+        <!-- 右：草字头 -->
+        <div class="pot-wrapper" id="pot-grass">
+            <div class="radical-badge">艹</div>
+            <div class="category-name">草字头 (食材)</div>
+            <div class="pot" data-target="grass"></div>
+        </div>
+
+    </div>
+
+    <!-- 胜利弹窗 -->
+    <div id="win-modal">
+        <h2 style="font-size: 40px; color: #FFCA28; margin-bottom: 10px;">🎉 完美分类！</h2>
+        <p style="font-size: 20px;">“蒸”字虽然戴着草帽（艹），但也离不开火（灬）哦！</p>
+        <button id="replay-btn" onclick="location.reload()">再玩一次</button>
+    </div>
+
+    <script>
+        const words = [
+            // 1. 火字旁 (Fire)
+            { hz: '烤', py: 'kǎo', type: 'fire' },
+            { hz: '爆', py: 'bào', type: 'fire' },
+            { hz: '炖', py: 'dùn', type: 'fire' },
+            { hz: '炸', py: 'zhá', type: 'fire' },
+            { hz: '烧', py: 'shāo', type: 'fire' },
+            { hz: '炒', py: 'chǎo', type: 'fire' },
+            
+            // 2. 四点底 (Four dots) - 包含“蒸”
+            { hz: '煎', py: 'jiān', type: 'four' },
+            { hz: '煮', py: 'zhǔ', type: 'four' },
+            { hz: '蒸', py: 'zhēng', type: 'four' }, 
+            
+            // 3. 草字头 (Grass) - 纯食材
+            { hz: '菠', py: 'bō', type: 'grass' },
+            { hz: '茄', py: 'qié', type: 'grass' },
+            { hz: '蘑', py: 'mó', type: 'grass' },
+            { hz: '菇', py: 'gū', type: 'grass' }
+        ];
+
+        // 随机乱序
+        words.sort(() => Math.random() - 0.5);
+
+        const container = document.getElementById('word-container');
+        let draggedItem = null;
+        let remaining = words.length;
+
+        // 生成字卡
+        words.forEach(w => {
+            const el = document.createElement('div');
+            el.className = 'card';
+            el.draggable = true;
+            el.dataset.type = w.type; // 存储正确答案
+            el.innerHTML = `<div class="pinyin">${w.py}</div><div class="hanzi">${w.hz}</div>`;
+            
+            el.addEventListener('dragstart', function() {
+                draggedItem = this;
+                setTimeout(()=>this.style.opacity = '0.4', 0);
+            });
+            el.addEventListener('dragend', function() {
+                draggedItem = null;
+                this.style.opacity = '1';
+            });
+            container.appendChild(el);
+        });
+
+        // 放置逻辑
+        const pots = document.querySelectorAll('.pot');
+        
+        pots.forEach(pot => {
+            pot.addEventListener('dragover', e => {
+                e.preventDefault();
+                pot.classList.add('drag-over');
+            });
+            
+            pot.addEventListener('dragleave', e => {
+                pot.classList.remove('drag-over');
+            });
+
+            pot.addEventListener('drop', e => {
+                e.preventDefault();
+                pot.classList.remove('drag-over');
+                if(!draggedItem) return;
+
+                // 核心判断
+                if (draggedItem.dataset.type === pot.dataset.target) {
+                    // 正确：吸入
+                    draggedItem.draggable = false;
+                    draggedItem.style.cursor = 'default';
+                    draggedItem.style.transform = 'none'; // 清除缩放
+                    pot.appendChild(draggedItem);
+                    
+                    remaining--;
+                    if(remaining === 0) setTimeout(() => document.getElementById('win-modal').style.display = 'flex', 500);
+                } else {
+                    // 错误：全屏抖动
+                    document.body.classList.add('shake-anim');
+                    setTimeout(()=>document.body.classList.remove('shake-anim'), 500);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
